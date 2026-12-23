@@ -4,6 +4,7 @@
 import * as T from 'three'
 import { clocks, pieces, crumbles, NEVER, HOW } from './fx/breaks.mjs'
 import { random, mesh, put, card, SHARED, SKINS, stand, hurt } from './fx/shared.mjs'
+import { createMist, spellWakes } from './mist.js'
 
 const HOME = -1.34
 const cache = new Map()
@@ -109,6 +110,7 @@ export function createStage(canvas) {
   const camera = new T.PerspectiveCamera(30, 1, .1, 400), room = new T.Scene(), air = new T.Scene(), world = new T.Scene()
   const half = { type: T.HalfFloatType }, samples = small ? 2 : 4
   const main = new T.WebGLRenderTarget(4, 4, { ...half, samples }), bend = new T.WebGLRenderTarget(4, 4, half), bent = new T.WebGLRenderTarget(4, 4, { ...half, samples })
+  main.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType)
   const mips = [...Array(6)].map(() => new T.WebGLRenderTarget(4, 4, { ...half, depthBuffer: false }))
   const blur = pass(`uniform sampler2D image; uniform vec2 pixel; uniform float highPass; varying vec2 vUv; vec3 tap(float x, float y){ return min(vec3(18.), texture2D(image, vUv+vec2(x,y)*pixel).rgb); }
     void main(){ vec3 s = tap(0.,0.)*.2+(tap(-1.,-1.)+tap(1.,-1.)+tap(-1.,1.)+tap(1.,1.))*.12; s += (tap(0.,-1.8)+tap(0.,1.8)+tap(-1.8,0.)+tap(1.8,0.))*.08; float b = max(s.x,max(s.y,s.z)); s *= highPass == 0. ? 1. : smoothstep(.33*highPass,1.83*highPass,b); gl_FragColor = vec4(s,1.); }`, { image: null, pixel: new T.Vector2(), highPass: 0 })
@@ -119,7 +121,7 @@ export function createStage(canvas) {
       vec3 c = texture2D(base, vUv).rgb + g; vec2 v = vUv-.5; c *= 1.-.55*dot(v,v);
       c = (c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c = pow(clamp(c,0.,1.), vec3(1./2.2));
       c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.98,78.23)))*43758.5)-.5)/255.; gl_FragColor = vec4(c, 1.); }`, { base: bent.texture, ...Object.fromEntries(mips.map((m, i) => ['b' + i, m.texture])) })
-  const quad = new T.Mesh(new T.PlaneGeometry(2, 2)), flat = new T.OrthographicCamera()
+  const DARK = new T.Vector3(.02, .02, .02), quad = new T.Mesh(new T.PlaneGeometry(2, 2)), flat = new T.OrthographicCamera()
   quad.frustumCulled = false
   const to = (target, mat) => { quad.material = mat; r.setRenderTarget(target); r.render(quad, flat) }
 
@@ -141,6 +143,7 @@ export function createStage(canvas) {
     tail.scale.set(1.5, .17, .17); tail.position.x = .62; bolt.add(core, tail, halo)
   }
 
+  const mist = createMist(r, null, small), COLD = new T.Vector3(.30, .62, 1), own = [new T.Vector4(), new T.Vector4()], tint = [new T.Vector3(), new T.Vector3()]
   const sets = new Map(), lamp = new T.Vector4(0, 1, 0, 0), lampB = new T.Vector4(0, 1, 0, 0), glow = [new T.Vector3(1, .72, .38), new T.Vector3(1, .72, .38)], bodies = []
   function prepare(id, spell) {
     if (sets.has(id)) return sets.get(id)
@@ -194,7 +197,7 @@ export function createStage(canvas) {
     const dpr = fixed ? 1 : Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75) * scale, W = Math.max(2, Math.round(w * dpr)), H = Math.max(2, Math.round(h * dpr))
     if (main.width === W && main.height === H) return
     r.setSize(W, H, false)
-    main.setSize(W, H); bent.setSize(W, H); bend.setSize(W >> 1, H >> 1)
+    main.setSize(W, H); bent.setSize(W, H); mist.size(W, H); bend.setSize(W >> 1, H >> 1)
     mips.forEach((m, i) => m.setSize(Math.max(1, Math.ceil(W / (2 << i))), Math.max(1, Math.ceil(H / (2 << i)))))
     camera.aspect = W / H
   }
@@ -257,14 +260,28 @@ export function createStage(canvas) {
     r.setClearColor(0, 1)
     r.setRenderTarget(bend); r.clear(); r.render(air, camera)
     r.setRenderTarget(main); r.clear(); r.render(room, camera)
-    to(bent, warp); r.clearDepth(); r.render(world, camera)
+    to(bent, warp)
+    // The mist lies over the room and under the light of the spell.
+    if (mist.on) {
+      let lamps = [lamp, lampB], shine = glow; const L = spell.lamp
+      if (L?.x) {
+        const size = now.size, R = u.uReach.value, H = u.uHit.value, reach = R * size, line = spell.line ?? opts.line, power = Math.max(0, formula('T,R,H', L.strength)(t, R, H) || 0) * (1 - Math.min(1, Math.abs(broken))), x = (formula('T,R,H', L.x)(t, R, H) || 0) * size, both = line && H === 0 && t < spell.strikes(opts.reach)
+        const person = opts.target === 'person' ? [HOME + opts.reach + .13, 0] : null
+        spellWakes(mist, { lamp: L, strikes: spell.strikes, size, t, reach, hit: H, at: [HOME, 1.25, 0], broken, line, answer: both })
+        if (person) mist.add(person, person, .30, .55, 0, .3)
+        lamps = own; shine = tint; tint[0].set(...L.color).applyMatrix3(u.uHue.value).max(DARK); tint[1].copy(COLD).applyMatrix3(u.uHue.value).max(DARK)
+        own[0].set(HOME + x, 1.25, .1, Math.min(power, 26)); own[1].set(HOME + reach - .6, 1.25, .1, both ? Math.min(power, 26) : 0)
+      } else if (L) { shine = tint; tint[0].set(...L.color); tint[1].set(...L.color); if (spell.two) shine = glow }
+      mist.draw(to, bent, main.depthTexture, camera, lamps, shine, wall_time)
+    }
+    r.setRenderTarget(bent); r.clearDepth(); r.render(world, camera)
     let last = bent
     for (const m of mips) { blur.uniforms.image.value = last.texture; blur.uniforms.pixel.value.set(1.38 / last.width, 1.38 / last.height); blur.uniforms.highPass.value = last === bent ? 1 : 0; to(m, blur); last = m }
     to(null, tone)
   }
   return {
     // For games: people in the hall, light and marks in the air.
-    lamp, lampB, glow, hooks, airs: air, bend, camera, join(mesh) { bodies.push(mesh); if (now) mesh.material = now.mats.body; room.add(mesh) }, leave(mesh) { bodies.splice(bodies.indexOf(mesh), 1); room.remove(mesh) }, marks: world,
+    lamp, lampB, glow, hooks, mist, airs: air, bend, camera, join(mesh) { bodies.push(mesh); if (now) mesh.material = now.mats.body; room.add(mesh) }, leave(mesh) { bodies.splice(bodies.indexOf(mesh), 1); room.remove(mesh) }, marks: world,
     canvas, errors, set, draw, seconds, view, info: () => ({ width: main.width, height: main.height, scale, calls: r.info.render.calls }),
     slower() { if (scale > .5) { scale *= .85; return true } return false },
     film(size) { fixed = size },
