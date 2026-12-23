@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>A spell in your own scene</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}p{position:fixed;left:16px;bottom:8px;color:#ddd;font:15px system-ui,sans-serif}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<p>Click to cast. Drag to look around.</p>
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { Spell } from '../src/spell.js'
+import * as sunblade from '../src/fx/sunblade.mjs'
+import * as kingsblade from '../src/fx/kingsblade.mjs'
+import * as twinRays from '../src/fx/twin-rays.mjs'
+
+// An ordinary scene: a floor, a caster, a target.
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(renderer.domElement)
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1a2030)
+const camera = new THREE.PerspectiveCamera(38, 1, .1, 100); camera.position.set(1, 3, 12)
+const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0, 1, 0)
+scene.add(new THREE.HemisphereLight(0xb4bccb, 0x3a332a, 1.7))
+const sun = new THREE.DirectionalLight(0xdfe6f5, 1.1); sun.position.set(-4, 8, 6); scene.add(sun)
+const add = (geometry, color, x, y) => { const m = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: .55 })); m.position.set(x, y, 0); scene.add(m); return m }
+add(new THREE.BoxGeometry(24, .2, 12), 0x565b66, 0, -.1)
+add(new THREE.CapsuleGeometry(.28, 1.1), 0x55555e, -4, .83)
+const target = add(new THREE.CapsuleGeometry(.28, 1.1), 0xb08a5a, 4, .83)
+
+// The spells.
+const spells = [sunblade, kingsblade, twinRays].map((s) => new Spell(s)); scene.add(...spells)
+let next = 0, jolt = 0
+function cast() {
+  const spell = spells[next++ % spells.length]
+  spell.cast({ from: new THREE.Vector3(-3.5, 1.25, 0), to: new THREE.Vector3(3.8, 1.25, 0), target: spell.spell === twinRays ? 'wall' : 'person', onHit: () => (jolt = 1) })
+}
+let down; addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY])); addEventListener('pointerup', (e) => { if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) cast() })
+cast()
+
+// Bloom is not needed, but light looks like light with it.
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .35, .5, 1)); composer.addPass(new OutputPass())
+const fit = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio(Math.min(2, devicePixelRatio)); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() }
+addEventListener('resize', fit); fit()
+const clock = new THREE.Timer()
+renderer.setAnimationLoop((now) => {
+  clock.update(now); const dt = Math.min(.1, clock.getDelta())
+  for (const s of spells) s.update(dt, camera)
+  jolt *= Math.exp(-dt * 4); target.rotation.z = -jolt * .35
+  controls.update(); composer.render()
+})
+Object.assign(globalThis, { spells, cam: camera })    // to try things in the console
+</script></html>
