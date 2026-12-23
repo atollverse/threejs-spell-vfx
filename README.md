@@ -56,6 +56,21 @@ spell.update(deltaSeconds, camera)
 
 `Spell` leaves out the layers that bend the air, because they need a second pass over the finished picture. The demo page has them; see `src/stage.js`. Timings are kept as text and turned into functions with `new Function`, so a page with a strict content security policy must allow `unsafe-eval`.
 
+## Targets, spread, shields and weapons
+
+`cast.html` ([open it](https://atollverse.github.io/threejs-spell-vfx/cast.html)) acts a cast out with people: one target or six, one after another or all at once, harm that spreads round or jumps from one to the next, a shield for yourself, a friend or the group, bare hand, sword, staff or bow, and five ways of closing in. A strip of time shows every charge, flight and hit.
+
+`src/plan.js` is the part to take for your own game. It has no pictures and no three.js in it, only numbers, so a server can run it too:
+
+```js
+import { crowd, aims, formation, around, chain, cover } from './src/plan.js'
+const people = crowd(5, [5, 0, 0])            // five places, one in front
+aims('turn', people.length, 1, 7)[0]          // seven shots shared out: [0, 1, 2, 3, 4, 0, 1]
+around(people[0], people, 3)                  // who stands within 3 m, and when the wave gets there
+chain(0, people, 4)                           // who the harm jumps to
+cover(people, [-5, 0, 0])                     // place, turn and size of one shield for all of them
+```
+
 ## How it works
 
 Every layer of a spell has two pieces of GLSL: `place`, where a point is, and `look`, its colour. Both are worked out from the time alone, with nothing remembered between frames. So a spell can be paused, slowed, played backwards or filmed frame by frame, and it looks the same on every machine.
@@ -65,6 +80,8 @@ Every layer of a spell has two pieces of GLSL: `place`, where a point is, and `l
 | `src/fx/*.mjs` | the spells, one file each |
 | `src/fx/shared.mjs`, `src/fx/breaks.mjs` | what all spells use |
 | `src/spell.js` | puts a spell into any scene |
+| `src/plan.js`, `src/options.js` | who is struck, and what can be chosen |
+| `src/scene.js`, `src/theatre.js` | acts a cast out, and draws it |
 | `src/stage.js` | the hall of the demo: light, bent air, bloom |
 
 ## Licence
