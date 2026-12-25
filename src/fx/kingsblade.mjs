@@ -4,6 +4,7 @@
 import { random, mesh, put, card, sparks, lumps } from './shared.mjs'
 import { flight, sword, rubble, haze, bow, layers as small } from './sunblade.mjs'
 
+export const set = 'mage', line = 'blade'
 export const PLAY = 2.8, SECONDS = 7, has = { charge: true, power: false, hits: ['person', 'wall', 'ground'] }
 export const size = 3.8
 export const range = { min: 5, max: 25, endless: false }

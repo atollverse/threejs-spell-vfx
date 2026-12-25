@@ -6,6 +6,7 @@
 import { random, mesh, put, card, sparks } from './shared.mjs'
 import { layers as small, rubble, haze } from './sunblade.mjs'
 
+export const set = 'mage', line = 'duel'
 export const PLAY = 3.7, SECONDS = 8.5, has = { charge: true, power: true, hits: ['person', 'wall', 'ground'] }
 export const range = { min: 3, max: 14, endless: false }
 const FIRE = 1.3, PUSH = 4.7, WON = 5.4, STOP = 4.3, SPEED = 17, HOME = -1.34, Y = 1.25, AIM = 0.36, tau = Math.PI * 2

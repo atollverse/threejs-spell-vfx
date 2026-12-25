@@ -3,6 +3,7 @@
 // Metres, y up, it faces +x. See shared.mjs for what the formulas may use.
 import { random, mesh, put, card, sparks } from './shared.mjs'
 
+export const set = 'mage', line = 'guard'
 export const PLAY = 2, SECONDS = 4.6, has = { charge: true, power: true, hits: [] }
 export const range = { min: 1, max: 5, endless: false }
 const BLOW = 1.45, FADE = 2.05, MELT = 1.05, HOME = -1.34, Y = 1.25, HX = 0.04, HY = 0.08, tau = Math.PI * 2
@@ -63,6 +64,8 @@ vec4 lightAt(){ return vec4(HOME+.5, YY, 0., 5.*might() + 14.*pulse(blow()-.03,.
 export const face = [[0, 'focus', .5], [1.2, 'brace', .5], [1.46, 'brace', 1], [2.0, 'strain', .6], [2.7, 'cold', .8], [4.2, 'calm', 1]]      // the caster's face: second, mood, how strong
 export const interrupt = { can: false, why: 'guard', pieces: { at: 'vec3(HOME+.30, YY-.72+1.40*r.y, (r.x-.5)*.86*(1.-.6*abs(r.y-.55)))', tint: [1, .60, .24], size: .08, speed: 2.2, count: 320 } }         // it is there to be struck
 export const strikes = () => 1000
+// How much of a body it covers (crowd.mjs): the outline of inside(), metres over the floor.
+export const covers = { at: .52, turns: 60, low: Y - .85, high: Y + .70, half: (h) => { const y = h - Y, low = Math.max(-y - .05, 0) / .80, high = Math.max(y - .34, 0) / .36; return .48 * Math.max(0, 1 - Math.min(low, 1) ** 2.1) * Math.max(0, 1 - Math.min(high, 1) ** 1.7) } }
 export const lamp = { x: '0.5', strength: `5*saturate(T*1.5-0.1)*saturate((${FADE + 0.95}-T)*1.2) + 14*exp(-pow((T-${BLOW}-0.03)/0.12, 2))`, color: [1, 0.66, 0.32] }
 export const origin = [HOME, Y, 0]
 export const flashes = [{ at: [HOME + 0.4, Y, 0], time: BLOW + 0.03, width: 0.12, strength: 14 }]

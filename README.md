@@ -1,6 +1,6 @@
 # three.js spell VFX
 
-Five spells for three.js, drawn by code alone: no textures, no models, no build step.
+Six spells for three.js, drawn by code alone: no textures, no models, no build step.
 
 [![Twin Rays: two beams of light push against each other until one breaks](media/twin-rays.webp)](https://atollverse.github.io/threejs-spell-vfx/?fx=twin-rays)
 
@@ -10,6 +10,7 @@ Five spells for three.js, drawn by code alone: no textures, no models, no build 
 |---|---|
 | [![Sunblade](media/sunblade.webp)](https://atollverse.github.io/threejs-spell-vfx/?fx=sunblade)<br>**Sunblade**: a sword of white-hot steel, thrown by will alone | [![Rose Window](media/rose-window.webp)](https://atollverse.github.io/threejs-spell-vfx/?fx=rose-window)<br>**Rose Window**: a shield of light that takes the blow, then dissolves |
 | [![Kingsblade](media/kingsblade.webp)](https://atollverse.github.io/threejs-spell-vfx/?fx=kingsblade)<br>**Kingsblade**: one sword as long as three men | [![Red Grasp](media/red-grasp.webp)](https://atollverse.github.io/threejs-spell-vfx/?fx=red-grasp)<br>**Red Grasp**: dark cords close around a body and slam it down |
+| [![Crescent](media/crescent.webp)](https://atollverse.github.io/threejs-spell-vfx/?fx=crescent)<br>**Crescent**: three cuts of a sword let go, each as thin as paper | [**Try a cast**](https://atollverse.github.io/threejs-spell-vfx/cast.html): the same spells thrown by a figure at others, second by second |
 
 ## Run it
 
@@ -56,9 +57,9 @@ spell.update(deltaSeconds, camera)
 
 `Spell` leaves out the layers that bend the air, because they need a second pass over the finished picture. The demo page has them; see `src/stage.js`. Timings are kept as text and turned into functions with `new Function`, so a page with a strict content security policy must allow `unsafe-eval`.
 
-## Targets, spread, shields and weapons
+## Acting a cast out
 
-`cast.html` ([open it](https://atollverse.github.io/threejs-spell-vfx/cast.html)) acts a cast out with people: one target or six, one after another or all at once, harm that spreads round or jumps from one to the next, a shield for yourself, a friend or the group, bare hand, sword, staff or bow, and five ways of closing in. A strip of time shows every charge, flight and hit.
+`cast.html` ([open it](https://atollverse.github.io/threejs-spell-vfx/cast.html)) acts a cast out with people: up to three targets in turn, a shield for yourself or for a friend, a sword where the spell is cut with one, five ways of closing in, and what the other does about it. A strip of time shows every charge, flight and hit. What each spell may do is a small sheet in `src/casts.js`; allow more there and the page offers it: six targets, harm that spreads round or jumps on, a shield for a group, a staff or a bow.
 
 `src/plan.js` is the part to take for your own game. It has no pictures and no three.js in it, only numbers, so a server can run it too:
 

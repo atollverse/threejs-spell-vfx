@@ -6,6 +6,7 @@
 import { random, mesh, put, card, copies, sparks, lumps, HURT } from './shared.mjs'
 
 // charge: it gathers power first; power: there is an empowered version; hits: what it can strike. All optional.
+export const set = 'mage', line = 'blade'
 export const PLAY = 2.4, SECONDS = 6, has = { charge: true, power: true, hits: ['person', 'wall', 'ground'] }
 // Everything is written for a sword of 1.4 m and shown this much larger. Distances to what is struck stay true metres.
 export const size = 1.5

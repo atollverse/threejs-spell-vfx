@@ -42,9 +42,9 @@ export function createTheatre(stage, pack, fx) {
     u.uTime.value = S.T; u.uBroken.value = S.broken; u.uPower.value = S.power; u.uReach.value = S.reach / k; u.uHit.value = S.hit; u.uHue.value.copy(hues[S.who])
     w.show(S.broken < .95 && !(S.gone && !w.p.breaks)); if (w.on) for (let i = w.p.own; i < w.parts.length; i++) w.parts[i].visible = S.gone
     const L = w.p.spell.lamp, R = S.reach / k, power = formula('T,R,H', L.strength)(S.T, R, S.hit) * Math.max(0, 1 - S.broken * 3), x = formula('T,R,H', L.x)(S.T, R, S.hit) * k; if (!(power > .02) || !Number.isFinite(x)) return
-    lights.push({ power: Math.min(power, 26), at: [S.at[0] + Math.cos(S.yaw) * Math.cos(S.pitch) * x, S.at[1] + Math.sin(S.pitch) * x + .1, S.at[2] - Math.sin(S.yaw) * Math.cos(S.pitch) * x + .3], colour: L.color, who: S.who })
+    lights.push({ power: Math.min(power * (S.kind === 'melee' ? .3 : 1), S.kind === 'ground' ? 11 : 26), at: [S.at[0] + Math.cos(S.yaw) * Math.cos(S.pitch) * x, S.at[1] + Math.sin(S.pitch) * x + .1, S.at[2] - Math.sin(S.yaw) * Math.cos(S.pitch) * x + .3], colour: L.color, who: S.who })
   }
-  const note = (S) => ({ id: S.id, who: S.who, n: S.n, T: S.id === 'shield' ? S.seen ?? 0 : S.T, at: [...S.at], yaw: S.yaw, pitch: S.pitch, reach: S.reach, hit: S.hit, power: S.power, broken: S.broken, size: S.size, gone: S.stage === 'gone' })
+  const note = (S) => ({ id: S.fx, kind: S.kind, who: S.who, n: S.n, T: S.kind === 'shield' ? S.seen ?? 0 : S.T, at: [...S.at], yaw: S.yaw, pitch: S.pitch, reach: S.reach, hit: S.hit, power: S.power, broken: S.broken, size: S.size, gone: S.stage === 'gone' })
   // Everything is acted out at once, before the first picture: it takes about a tenth of a second.
   function cast(id, o, dist, turn) {
     for (const f of people) stage.leave(f.mesh); if (held) { stage.leave(held.mesh); if (held.string) group.remove(held.string); held = null }
@@ -52,7 +52,7 @@ export function createTheatre(stage, pack, fx) {
     people = G.f.map((f) => { const key = f.look + (used[f.look] = (used[f.look] ?? 0) + 1); if (!made.has(key)) { const b = fighter(joints, f.look); b.mesh.matrixAutoUpdate = false; made.set(key, b) } const b = made.get(key); stage.join(b.mesh); return b })
     if (o.arm !== 'none') { held = arms[o.arm] ??= arm(o.arm); stage.join(held.mesh); if (held.string) group.add(held.string) }
     tape = []; let top = 2.2
-    while (!G.over && tape.length < 60 * 25) { s.step(); for (const S of G.spells) if (S.id !== 'bolt' || S.stage === 'cast') top = Math.max(top, S.id === 'king' ? 3.3 : S.id === 'grasp' ? 2.9 : S.at[1] + .5 * S.size); tape.push({ clock: G.time, shake: G.shake, spells: G.spells.map(note), bursts: [...G.bursts], rings: [...G.rings], who: G.f.map((f) => ({ x: f.x, y: f.y, z: f.z, yaw: f.yaw, turns: Float32Array.from(f.body.P.turns), hips: [...f.body.P.hips], held: f.held, gone: !!f.gone, hp: f.hp, role: f.role })) }) }
+    while (!G.over && tape.length < 60 * 25) { s.step(); for (const S of G.spells) if (S.kind !== 'bolt' || S.stage === 'cast') top = Math.max(top, S.kind === 'king' ? 3.3 : S.kind === 'grasp' ? 2.9 : S.at[1] + .5 * S.size); tape.push({ clock: G.time, shake: G.shake, spells: G.spells.map(note), bursts: [...G.bursts], rings: [...G.rings], who: G.f.map((f) => ({ x: f.x, y: f.y, z: f.z, yaw: f.yaw, turns: Float32Array.from(f.body.P.turns), hips: [...f.body.P.hips], held: f.held, gone: !!f.gone, hp: f.hp, role: f.role })) }) }
     spans = G.spans.map((m) => ({ ...m, from: m.from / 60, to: Math.min(m.to, tape.length) / 60 }))
     hues = [hue(turn), hue(turn + Math.PI * .94)]
     // The line where the wave will end is seen while the spell is on its way.
@@ -84,7 +84,7 @@ export function createTheatre(stage, pack, fx) {
     lights.sort((a, b) => b.power - a.power); [stage.lamp, stage.lampB].forEach((l, i) => { const x = lights[i]; if (!x) { l.w = 0; return } l.set(...x.at, x.power); stage.glow[i].set(...x.colour).applyMatrix3(hues[x.who]).max(DARK) })
     if (stage.mist.on) {
       for (const w of s.who) stage.mist.add([w.x, w.z], [w.x, w.z], .30, .5, 0, .3)
-      for (const S of s.spells) if (S.id !== 'shield') spellWakes(stage.mist, { lamp: fx[S.id].lamp, strikes: (d) => fx[S.id].strikes(d / S.size), size: S.size, t: S.T, reach: S.reach, hit: S.hit, at: S.at, yaw: S.yaw, who: lights[0]?.who === S.who ? 0 : 1, broken: S.broken, line: S.id === 'ray' })
+      for (const S of s.spells) if (S.kind !== 'shield' && S.kind !== 'part') spellWakes(stage.mist, { lamp: fx[S.id].lamp, strikes: (d) => fx[S.id].strikes(d / S.size), size: S.size, t: S.T, reach: S.reach, hit: S.hit, at: S.at, yaw: S.yaw, who: lights[0]?.who === S.who ? 0 : 1, broken: S.broken, line: S.kind === 'ray' })
     }
     const q = s.shake * s.shake * .05, a = s.clock * 60
     stage.view.focus = { keep: s.keep, side: .75, sway: [Math.sin(a * 1.9) * q, Math.sin(a * 2.7) * q, 0] }

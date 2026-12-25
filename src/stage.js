@@ -114,13 +114,42 @@ export function createStage(canvas) {
   const mips = [...Array(6)].map(() => new T.WebGLRenderTarget(4, 4, { ...half, depthBuffer: false }))
   const blur = pass(`uniform sampler2D image; uniform vec2 pixel; uniform float highPass; varying vec2 vUv; vec3 tap(float x, float y){ return min(vec3(18.), texture2D(image, vUv+vec2(x,y)*pixel).rgb); }
     void main(){ vec3 s = tap(0.,0.)*.2+(tap(-1.,-1.)+tap(1.,-1.)+tap(-1.,1.)+tap(1.,1.))*.12; s += (tap(0.,-1.8)+tap(0.,1.8)+tap(-1.8,0.)+tap(1.8,0.))*.08; float b = max(s.x,max(s.y,s.z)); s *= highPass == 0. ? 1. : smoothstep(.33*highPass,1.83*highPass,b); gl_FragColor = vec4(s,1.); }`, { image: null, pixel: new T.Vector2(), highPass: 0 })
-  const warp = pass(`uniform sampler2D base, bend; varying vec2 vUv;
-    void main(){ vec2 o = texture2D(bend, vUv).rg, edge = min(vUv, 1.-vUv)*.9+.0005; o *= edge/(edge + max(abs(o)-edge*.5, 0.)); gl_FragColor = vec4(texture2D(base, vUv+o*.985).r, texture2D(base, vUv+o).g, texture2D(base, vUv+o*1.015).b, 1.); }`, { base: main.texture, bend: bend.texture })
-  const tone = pass(`uniform sampler2D base, b0, b1, b2, b3, b4, b5; varying vec2 vUv;
-    void main(){ vec3 g = texture2D(b0,vUv).rgb*.13 + texture2D(b1,vUv).rgb*.12 + texture2D(b2,vUv).rgb*.10 + texture2D(b3,vUv).rgb*.07 + texture2D(b4,vUv).rgb*.06 + texture2D(b5,vUv).rgb*.03;
-      vec3 c = texture2D(base, vUv).rgb + g; vec2 v = vUv-.5; c *= 1.-.55*dot(v,v);
-      c = (c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c = pow(clamp(c,0.,1.), vec3(1./2.2));
-      c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.98,78.23)))*43758.5)-.5)/255.; gl_FragColor = vec4(c, 1.); }`, { base: bent.texture, ...Object.fromEntries(mips.map((m, i) => ['b' + i, m.texture])) })
+  // The air only moves what is behind it. Looking along the ground a small shift jumps over many paving stones and turns them to marble, so it may reach no further than STRETCH of the distance.
+  const STRETCH = .06, warp = pass(`uniform sampler2D base, bend, deep; varying vec2 vUv;
+    float away(vec2 u){ float n = ${camera.near.toFixed(3)}, f = ${camera.far.toFixed(1)}; return n*f/(f-texture2D(deep, u).r*(f-n)); }
+    void main(){ vec2 o = texture2D(bend, vUv).rg, edge = min(vUv, 1.-vUv)*.9+.0005; o *= edge/(edge + max(abs(o)-edge*.5, 0.)); float z = away(vUv); o *= min(1., ${STRETCH}*z/(abs(away(vUv+o)-z)+.01)); gl_FragColor = vec4(texture2D(base, vUv+o*.985).r, texture2D(base, vUv+o).g, texture2D(base, vUv+o*1.015).b, 1.); }`, { base: main.texture, bend: bend.texture, deep: main.depthTexture })
+  const GLOWS = Object.fromEntries(mips.map((m, i) => ['b' + i, m.texture])), SHOWN = `uniform sampler2D base, b0, b1, b2, b3, b4, b5; varying vec2 vUv;
+    vec3 shown(vec2 u){ vec3 g = texture2D(b0,u).rgb*.13 + texture2D(b1,u).rgb*.12 + texture2D(b2,u).rgb*.10 + texture2D(b3,u).rgb*.07 + texture2D(b4,u).rgb*.06 + texture2D(b5,u).rgb*.03;
+      vec3 c = texture2D(base, u).rgb + g; vec2 v = u-.5; c *= 1.-.55*dot(v,v);
+      return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14), 0., 1.); }`
+  const tone = pass(`${SHOWN} uniform sampler2D calm; uniform vec2 cell;
+    // Four taps between the patches make one soft curve of them: the eye sees a room that dims, never the edge of a patch.
+    float let1(){ vec2 p = vUv/cell-.5, f = fract(p), i = (floor(p)+.5)*cell, w0 = (1.-f)*(1.-f)*(1.-f)/6., w1 = (4.-6.*f*f+3.*f*f*f)/6., w3 = f*f*f/6., w2 = 1.-w0-w1-w3, g0 = w0+w1, g1 = w2+w3;
+      vec2 a = i+(w1/g0-1.)*cell, b = i+(w3/g1+1.)*cell; return g0.y*(g0.x*texture2D(calm, a).g+g1.x*texture2D(calm, vec2(b.x, a.y)).g)+g1.y*(g0.x*texture2D(calm, vec2(a.x, b.y)).g+g1.x*texture2D(calm, b).g); }
+    void main(){ vec3 c = pow(shown(vUv)*let1(), vec3(1./2.2));
+      c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.98,78.23)))*43758.5)-.5)/255.; gl_FragColor = vec4(c, 1.); }`, { base: bent.texture, ...GLOWS, calm: null, cell: new T.Vector2() })
+  // Nobody may get a seizure from this, whatever is cast, however often and fast. The picture is watched in patches of PATCH points, as large as the harm is (a quarter of what the eye takes in), so small sparks stay as bright as they are.
+  // A patch may leap in brightness twice, then about once a second; a leap beyond that is held down until its time has come. The first flashes stay as they are, flicker does not. soft: light also only grows slowly.
+  // Checked by scripts/flashes.py. (Patches of 8 points passed the check as well, and left dirty blotches on everything.)
+  // Kept for each patch: brightness shown, how much of the light is let through, leaps lately, and the lowest (or, above 1, 2 + the highest) brightness since the last turn.
+  const calms = [0, 1].map(() => new T.WebGLRenderTarget(4, 4, { ...half, depthBuffer: false })), LEAP = .05, PATCH = 80
+  const calm = pass(`${SHOWN} uniform sampler2D was; uniform vec2 cell; uniform float dt, soft, fresh;
+    void main(){ vec3 c = vec3(0.); for (int y = 0; y < 12; y++) for (int x = 0; x < 12; x++) c += shown(vUv + (vec2(float(x), float(y))-5.5)*cell/12.)/144.;
+      float now1 = max(dot(c, vec3(.2126,.7152,.0722)), 1.2*(c.r-c.g-c.b));      // deep red counts for more than its light
+      vec4 p = texture2D(was, vUv); if (fresh > .5) { gl_FragColor = vec4(now1, 1., 0., now1); return; }
+      // Neighbours remember together, so that they dim together.
+      float near1 = (texture2D(was, vUv+vec2(cell.x,0.)).b+texture2D(was, vUv-vec2(cell.x,0.)).b+texture2D(was, vUv+vec2(0.,cell.y)).b+texture2D(was, vUv-vec2(0.,cell.y)).b)/4.;
+      float L = now1, leaps = max(0., mix(p.b, near1, .3)-dt), mark = p.a; if (soft > .5) L = min(L, p.r + .30*dt);
+      if (mark < 1.5) { mark = min(mark, p.r); if (L-mark > ${LEAP}) { if (leaps > .35) L = mark + ${LEAP}*.9; else { leaps += 1.; mark = 2. + L; } } else mark = min(mark, L); }
+      else { mark = max(mark, 2.+L); if (mark-2.-L > ${LEAP}) mark = L; }
+      gl_FragColor = vec4(L, min(1., (L+.002)/(now1+.002)), leaps, mark); }`, { base: bent.texture, ...GLOWS, was: null, cell: new T.Vector2(), dt: 0, soft: 0, fresh: 1 })
+  let calm_at = -1
+  function soothe(time) {
+    const w = Math.max(4, Math.round(fixed ? fixed[0] / fixed[1] * 9 : canvas.clientWidth / PATCH)), h = Math.max(4, fixed ? 9 : Math.round(canvas.clientHeight / PATCH)), u = calm.uniforms, dt = time - calm_at, anew = calms[0].width !== w || calms[0].height !== h
+    if (anew) for (const c of calms) c.setSize(w, h)
+    u.was.value = calms[0].texture; u.cell.value.set(1 / w, 1 / h); tone.uniforms.cell.value.copy(u.cell.value); u.dt.value = dt < 0 ? 1 / 60 : Math.min(dt, .1); u.soft.value = out.soft ? 1 : 0; u.fresh.value = anew || calm_at < 0 || out.raw ? 1 : 0; calm_at = time
+    to(calms[1], calm); calms.reverse(); tone.uniforms.calm.value = calms[0].texture
+  }
   const DARK = new T.Vector3(.02, .02, .02), quad = new T.Mesh(new T.PlaneGeometry(2, 2)), flat = new T.OrthographicCamera()
   quad.frustumCulled = false
   const to = (target, mat) => { quad.material = mat; r.setRenderTarget(target); r.render(quad, flat) }
@@ -160,7 +189,9 @@ export function createStage(canvas) {
     return set
   }
 
-  const hooks = {}
+  const hooks = {}, FLOOR = small ? .4 : .5
+  let plain = false, was = [1, false]
+  function smooth(off) { plain = off; for (const t of [main, bent]) { t.dispose(); t.samples = off ? 0 : samples } }
   let now = null, opts = { power: 0, reach: 4, target: 'person', hue: 0 }, scale = 1, fixed = null, view = { x: .5, y: .12, zoom: 1 }
   function dress() {
     const { mats, spell } = now
@@ -229,7 +260,7 @@ export function createStage(canvas) {
     if (f.keep) {
       const d = [Math.sin(turn) * Math.cos(up), Math.sin(up), Math.cos(turn) * Math.cos(up)], r = [Math.cos(turn), 0, -Math.sin(turn)], q = [-Math.sin(turn) * Math.sin(up), Math.cos(up), -Math.cos(turn) * Math.sin(up)], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
       const span = (axis, k, m = 0) => { let P = -1e9, Q = -1e9; for (const p of f.keep) { const a = dot(p, axis), b = dot(p, d) * k; P = Math.max(P, a + b + m); Q = Math.max(Q, b - a + m) } return [(P + Q) / 2 / k, (P - Q) / 2] }
-      const [d1, x] = span(r, v * camera.aspect * part[0], f.side), [d2, y] = span(q, v * part[1]), far = Math.max(d1, d2) * view.zoom, at = [0, 1, 2].map((i) => r[i] * x + q[i] * y + (f.sway?.[i] ?? 0))
+      const [d1, x] = span(r, v * camera.aspect * part[0], f.side), [d2, y] = span(q, v * part[1]), far = Math.max(d1, d2) * view.zoom, at = [0, 1, 2].map((i) => r[i] * x + q[i] * y + (out.soft ? 0 : f.sway?.[i] ?? 0))
       camera.position.set(at[0] + d[0] * far, Math.max(.25, at[1] + d[1] * far), at[2] + d[2] * far); camera.lookAt(...at); aim(); return
     }
     const dist = Math.max(f.wide / 2 / (v * camera.aspect * part[0]), f.high / 2 / (v * part[1])) * view.zoom
@@ -237,7 +268,7 @@ export function createStage(canvas) {
     camera.lookAt(...f.at); aim()
   }
   const throwing = (t) => (t < 0 ? -.30 * Math.min(1, Math.max(0, (t + .8) / .6)) ** 2 : t < .12 ? -.30 + .75 * (t / .12) : .45 * Math.exp(-(t - .12) * 3.2) * Math.cos((t - .12) * 9))
-  function draw(real, wall_time = 0) {
+  function draw(real, wall_time = 0, eye_time = wall_time) {
     if (!now) return
     resize(); look(wall_time)
     const { spell, uniforms: u, clock, back } = now, g = guardOf(), more = [real, NEVER, opts.reach, g?.blow ?? spell.guard?.blow ?? 1000, HOW[g?.how] ?? 0]
@@ -277,17 +308,23 @@ export function createStage(canvas) {
     r.setRenderTarget(bent); r.clearDepth(); r.render(world, camera)
     let last = bent
     for (const m of mips) { blur.uniforms.image.value = last.texture; blur.uniforms.pixel.value.set(1.38 / last.width, 1.38 / last.height); blur.uniforms.highPass.value = last === bent ? 1 : 0; to(m, blur); last = m }
-    to(null, tone)
+    soothe(eye_time); to(null, tone)
   }
-  return {
+  let asked = new URLSearchParams(location.search).get('soft'); try { asked ??= localStorage.getItem('atoll-soft') } catch { /* closed to us */ }
+  const out = {
+    // Softer light: no quick flashes at all, no shaking camera. On by itself for those whose system asks for less motion.
+    soft: asked ? asked === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches,
     // For games: people in the hall, light and marks in the air.
     lamp, lampB, glow, hooks, mist, airs: air, bend, camera, join(mesh) { bodies.push(mesh); if (now) mesh.material = now.mats.body; room.add(mesh) }, leave(mesh) { bodies.splice(bodies.indexOf(mesh), 1); room.remove(mesh) }, marks: world,
-    canvas, errors, set, draw, seconds, view, info: () => ({ width: main.width, height: main.height, scale, calls: r.info.render.calls }),
-    slower() { if (scale > .5) { scale *= .85; return true } return false },
+    canvas, errors, set, draw, seconds, view, info: () => ({ width: main.width, height: main.height, scale, plain, ...r.info.memory, programs: r.info.programs.length, calls: r.info.render.calls }),
+    // A weak card: draw fewer points (k: how many of them a side), at the end without smoothed edges. back() undoes the last step.
+    slower(k = .85) { was = [scale, plain]; if (scale > FLOOR) { scale = Math.max(FLOOR, scale * k); return true } if (!plain) { smooth(true); return true } return false },
+    back() { [scale] = was; if (plain !== was[1]) smooth(was[1]) },
     film(size) { fixed = size },
     settle() { const g = r.getContext(), px = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px) },      // waits until the card is done
     async warm() { await Promise.all([r.compileAsync(room, camera), r.compileAsync(world, camera), r.compileAsync(air, camera)]) }
   }
+  return out
 }
 
 // No spell: the hall, lit by the moon and by stage.lamp (x, y, z, strength).

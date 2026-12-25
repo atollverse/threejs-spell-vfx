@@ -10,6 +10,17 @@ export function crowd(n, middle, seed = 1, gap = 1.45) {
   return out
 }
 
+// Round a caster who strikes on every side: the first in front, at the distance asked for, the others anywhere about him, all inside the ring.
+export function circle(n, middle, far, ring, seed = 1) {
+  const r = dice(seed), at = [0, .95, -1.15, 2.45, -2.35, 3.3], most = ring - 1.1      // the ring starts at his hand, half a metre ahead
+  return Array.from({ length: n }, (_, i) => { const a = at[i % 6] + (i ? (r() - .5) * .3 : 0), d = i ? Math.min(most, Math.max(1.9, far * (.72 + .5 * r()))) : Math.min(far, most); return [middle[0] + Math.cos(a) * d, 0, middle[2] + Math.sin(a) * d] })
+}
+// In a lane straight ahead: the first at the end of it, the others nearer, to the left and right in turn.
+export function lane(n, from, far, half, seed = 1) {
+  const r = dice(seed)
+  return Array.from({ length: n }, (_, i) => [from + Math.max(i ? 1.9 : 0, far * (1 - i * .62 / Math.max(1, n - 1)) + (i ? (r() - .5) * .4 : 0)), 0, i ? (i % 2 ? -1 : 1) * half * (.45 + .3 * r()) : 0])
+}
+
 // Where the shots of one cast wait before they fly, and how long after the first each one leaves.
 // line: side by side, together. crown: in a half ring over the head, one after another. stream: all from the hand, one after another.
 export function formation(form, n, hand, yaw = 0) {
@@ -39,9 +50,11 @@ export function chain(first, people, jumps, range = 6) {
   return done
 }
 
-// One shield for several people: where it stands and how large it must be. from: where the attack comes from. wide: width of the shield at size 1.
-export function cover(people, from, wide = 1.7, ahead = 1.0) {
+// One shield for several people: where it stands and how large it must be. from: where the attack comes from. half: half its drawn width at size 1,
+// so that every line from there to a body passes inside what is seen; spare: half the width of what flies.
+export function cover(people, from, half = .48, ahead = 1.0, spare = .12) {
   const m = [0, 1, 2].map((k) => people.reduce((a, p) => a + p[k], 0) / people.length), d = flat(from, m) || 1, u = [(from[0] - m[0]) / d, (from[2] - m[2]) / d]
-  let side = 0, front = 0; for (const p of people) { const x = p[0] - m[0], z = p[2] - m[2]; front = Math.max(front, x * u[0] + z * u[1]); side = Math.max(side, Math.abs(z * u[0] - x * u[1])) }
-  return { at: [m[0] + u[0] * (front + ahead), 0, m[2] + u[1] * (front + ahead)], yaw: Math.atan2(-u[1], u[0]), size: Math.max(1, (2 * side + 1.1) / wide) }
+  let front = 0, need = 0; for (const p of people) { const x = p[0] - m[0], z = p[2] - m[2]; front = Math.max(front, x * u[0] + z * u[1]) }
+  for (const p of people) { const x = p[0] - m[0], z = p[2] - m[2], deep = x * u[0] + z * u[1]; need = Math.max(need, Math.abs(z * u[0] - x * u[1]) * (d - front - ahead) / Math.max(.5, d - deep)) }
+  return { at: [m[0] + u[0] * (front + ahead), 0, m[2] + u[1] * (front + ahead)], yaw: Math.atan2(-u[1], u[0]), size: Math.max(1, (need + spare) / half) }
 }

@@ -137,6 +137,7 @@ vec3 embers(vec3 q, vec4 state){
 // Where it is filmed from: side on and over the caster's shoulder, near and far. fov: upright, degrees.
 export const CAMERAS = { side: { at: [0.35, 1.45, 9.6], to: [0.35, 1.45, 0], fov: 21.2 }, game: { at: [-6.3, 2.35, 1.9], to: [1.4, 1.35, -0.1], fov: 36 }, far: { at: [-6.3, 2.35, 1.5], to: [8, 1.05, -0.1], fov: 30 }, giant: { at: [-9.6, 3.6, 4.4], to: [5.5, 1.0, -0.5], fov: 34 },
   // For a spell that wrecks a whole place: behind and below the caster who hangs in the air, and across the square.
+  melee: { at: [-0.9, 1.55, 4.6], to: [-0.45, 1.1, 0], fov: 36 },
   guard: { at: [-3.6, 2.0, 5.6], to: [0.35, 1.05, 0], fov: 42 }, great: { at: [-9.6, 2.0, 5.2], to: [9, 5.0, -0.6], fov: 50 }, square: { at: [10, 3.2, 27], to: [10.5, 5.2, 0], fov: 40 },
   // For a spell that takes the whole sky: from far behind him, low, half of the picture is sky.
   storm: { at: [-19, 1.9, 12], to: [12, 14.5, -1], fov: 64 } }
@@ -167,7 +168,8 @@ export function hurt(spell, power, only) {
   return { sums: { ...HURT, ...spell.sums?.[power ? 1 : 0] }, does: only ? only.split(',') : now.does ?? ['push'], strength: now.strength ?? .5 }
 }
 // In every room two mirror balls, by the hand and by what is struck: they show how its light falls and is thrown back.
-export const mirrors = (hand, reach) => [stand({ kind: 'mirror', x: hand + 0.25 }), stand({ kind: 'mirror', x: hand + reach - 0.45 })].flat()
+// Two would melt into one at arm's length.
+export const mirrors = (hand, reach) => [stand({ kind: 'mirror', x: hand + 0.25 }), ...(reach < 2 ? [] : [stand({ kind: 'mirror', x: hand + reach - 0.45 })])].flat()
 // The numbers on the floor and low on the back wall, from the hand to a little past what is struck.
 export const ruler = (hand, reach) => [[0.012, 0.006, 0.51, 0.42], [0.33, 0.33, -2.995, 0]].map(([, y, z, deep]) => ({ shape: 'box', skin: 'ruler', at: [hand + (reach + 1.5) / 2 - 0.1, y, z], size: [reach + 1.7, deep ? 0.012 : 0.42, deep || 0.012] }))
 export const skins = (spell) => ({ ...SKINS, ruler: `ruled(q, ${((spell.origin ?? [0])[0]).toFixed(3)})` })

@@ -1,0 +1,9 @@
+// How each spell may be used: weapons, people, spread, whom it covers. acts: seconds; harm: of 150.
+export const CASTS = {
+  "sunblade": {"does": "attack", "arm": ["none"], "n": 3, "who": ["one", "turn"], "spread": ["none"], "casts": 4, "approach": ["stand", "step", "dash", "blink", "behind"], "blow": ["stagger", "back", "up"], "reply": ["take", "block", "dodge", "mix"], "form": ["line", "crown", "stream"], "like": "bolt", "shots": 9, "harm": 18},
+  "kingsblade": {"does": "attack", "arm": ["none"], "n": 1, "who": ["one"], "spread": ["none"], "casts": 3, "approach": ["stand", "step", "dash", "blink", "behind"], "blow": ["stagger", "back", "up"], "reply": ["take", "block", "dodge", "mix"], "form": ["line", "crown", "stream"], "like": "king", "shots": 3, "harm": 70},
+  "rose-window": {"does": "guard", "like": "shield", "arm": ["none"], "n": 1, "whom": ["self", "friend"], "holds": 9},
+  "twin-rays": {"does": "attack", "arm": ["none"], "n": 1, "who": ["one"], "spread": ["none"], "casts": 3, "approach": ["stand", "step", "dash", "blink", "behind"], "blow": ["stagger", "back", "up"], "reply": ["answer", "take", "block", "dodge", "mix"], "form": ["line"], "like": "ray", "shots": 1, "harm": 40},
+  "red-grasp": {"does": "attack", "arm": ["none"], "n": 1, "who": ["one"], "spread": ["none"], "casts": 3, "approach": ["stand", "step", "dash", "blink", "behind"], "blow": ["stagger", "back", "up"], "reply": ["take", "dodge", "mix"], "form": ["line"], "like": "grasp", "shots": 1, "harm": 45},
+  "crescent": {"does": "attack", "arm": ["sword"], "n": 1, "who": ["one"], "spread": ["none"], "casts": 3, "approach": ["stand", "step", "dash", "blink", "behind"], "blow": ["stagger", "back", "up"], "reply": ["take", "block", "dodge", "mix"], "form": ["line", "crown", "stream"], "like": "slash", "shots": 5, "harm": 24},
+}

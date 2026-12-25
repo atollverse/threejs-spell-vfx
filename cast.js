@@ -3,7 +3,7 @@ import { createStage } from './src/stage.js'
 import { SPELLS } from './src/library.js'
 import { loadMoves } from './src/motion.js'
 import { createTheatre } from './src/theatre.js'
-import { KIND, PAGES, READY, start, read, write, surprise } from './src/options.js'
+import { KIND, PAGES, ready, start, read, write, surprise } from './src/options.js'
 import { rows } from './src/rows.js'
 import { createTimeline } from './src/timeline.js'
 import { OPT } from './src/words.js'
@@ -22,12 +22,12 @@ function room() { const wide = innerWidth > 820; theatre.fit(wide ? { free: [Mat
 function panel() {
   const button = (name, on, run) => { const b = el('button', name); if (on !== null) b.ariaPressed = String(on); b.onclick = run; return b }
   $('pages').replaceChildren(...Object.entries(names()).filter(([id]) => id !== 'look').map(([id, name]) => button(name, id === page, () => { page = id; panel() })))
-  $('ready').replaceChildren(...READY[entry.id].map(([id, set]) => button(W.ready[id], null, () => { o = { ...start(kind()), ...set }; play() })), button(W.dice, null, () => { o = surprise(kind()); play() }))
+  $('ready').replaceChildren(...ready(kind()).map(([id, set]) => button(W.ready[id], null, () => { o = set; play() })), button(W.dice, null, () => { o = surprise(kind()); play() }))
   rows($('options'), W, kind(), o, PAGES[page], (key, v) => { o[key] = v; play() })
 }
 // Acts the cast out at once, then plays it.
 async function play() {
-  room(); theatre.cast(kind().id, o, entry.reach, 0); time = 0; playing = true
+  room(); theatre.cast(entry.id, o, entry.reach, 0); time = 0; playing = true
   $('name').textContent = entry.name; $('spell').value = entry.id; panel(); line.set(theatre.spans.map((m) => ({ ...m, text: text(m), many: m.track === 'impact' ? (m.held ? W.held : W.tracks.impact) : m.track === 'flight' ? W.tracks.flight : undefined })), theatre.seconds())
   bars = theatre.now(0).who.map((f, i) => ({ f, i })).filter(({ f }) => (kind().does === 'guard') !== (f.role === 'foe')).map(({ f, i }) => { const d = el('div'), n = el('output'); d.className = f.role === 'foe' ? '' : 'friend'; d.append(el('span', who(i)), n); return { d, n, i } }); $('health').replaceChildren(...bars.map((b) => b.d))
   const p = new URLSearchParams({ fx: entry.id }); if (q.get('lang')) p.set('lang', q.get('lang')); write(p, o, kind()); history.replaceState(null, '', `?${p}`)
@@ -47,7 +47,7 @@ requestAnimationFrame(function frame(now) {
   requestAnimationFrame(frame)
 })
 try {
-  const [pack, ...mods] = await Promise.all([loadMoves('./src/moves/'), ...list.map((s) => s.file())])
-  theatre = createTheatre(stage, pack, Object.fromEntries(list.map((s, i) => [KIND[s.id].id, mods[i]]))); await play()
+  const [pack, all] = await Promise.all([loadMoves('./src/moves/'), Promise.all(list.flatMap((s) => [[s.id, s.file], ...Object.entries(s.parts ?? {}).map(([p, f]) => [`${s.id}_${p}`, f])]).map(async ([k, f]) => [k, await f()]))])
+  theatre = createTheatre(stage, pack, Object.fromEntries(all)); await play()
 } catch (e) { console.error(e); $('say').textContent = 'This could not be loaded.' }
 globalThis.demo = { stage, get theatre() { return theatre }, at(t) { playing = false; time = t } }

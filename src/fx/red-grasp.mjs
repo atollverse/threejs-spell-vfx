@@ -3,6 +3,7 @@
 // Metres, y up, it flies along +x. See shared.mjs for what the formulas may use, sunblade.mjs for the simplest example.
 import { random, mesh, put, card, sparks, lumps } from './shared.mjs'
 
+export const set = 'mage', line = 'will'
 export const PLAY = 2.9, SECONDS = 7, has = { charge: true, power: true, hits: ['person', 'wall', 'ground'] }
 export const range = { min: 2, max: 12, endless: false }
 const FIRE = 1.35, HOME = -1.34, Y = 1.25, SPEED = 9, POWER = 0.6, STRANDS = 7, tau = Math.PI * 2, AIM = 0.4
